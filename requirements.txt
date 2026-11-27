@@ -1,0 +1,7 @@
+streamlit
+biopython
+openpyxl
+numpy
+pandas
+scikit-learn
+scipy
