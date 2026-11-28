@@ -308,7 +308,7 @@ if "result" in st.session_state:
                     "Q3": round(v.quantile(0.75), 2),
                 })
                                   
-if "라벨" in DB:
+        if "라벨" in DB:
             for code, lbl in ((4, "└ Approved"), (3, "└ Phase 3"), (2, "└ Phase 2"), (1, "└ Phase 1")):
                 v = DB.loc[DB.라벨 == code, "기준점수"]
                 if len(v):
