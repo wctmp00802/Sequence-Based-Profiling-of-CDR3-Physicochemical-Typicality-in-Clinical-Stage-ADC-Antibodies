@@ -226,7 +226,8 @@ if "result" in st.session_state:
         "Mahalanobis Distance", f"{R['거리']:.3f}",
         help=f"Reference median: {np.median(model.기준거리):.3f} / max: {R['기준최대']:.3f}",
     )
-    m3.metric("Reference Rank", f"{R['순위']} / {n}")
+    _분모 = n if R.get("DB중복") else n + 1
+    m3.metric("Reference Rank", f"{R['순위']} / {_분모}")
 
     if R["범위경고"]:
         st.error(R["범위경고"])
