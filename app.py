@@ -332,7 +332,7 @@ if "result" in st.session_state:
                         "Q1": round(v.quantile(0.25), 2),
                         "Q3": round(v.quantile(0.75), 2),
                     })
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         st.caption(
             "The primary contrast is binary (late-stage vs. early-stage). "
             "Stage medians are non-monotonic (Phase 3 > Approved); do not interpret as a 4-stage monotonic trend."
