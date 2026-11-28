@@ -83,12 +83,9 @@ except Exception as e:
     st.error(f"기준모형 초기화 실패: {e}")
     st.stop()
 
-_ok, _항목 = load_무결성(model, _서명)
-if _ok:
-    st.success("동결 수치 무결성 확인 — " + " · ".join(t for _, t in _항목))
-else:
-    st.error("⚠ 동결 수치 불일치 — 이 앱의 점수는 논문 수치와 다릅니다. "
-             "서열 DB 또는 코드가 변경되었는지 확인하십시오.\n\n"
+_ok, _항목 = 빠른무결성(model)
+if not _ok:
+    st.error("⚠ 동결 수치 불일치 — 이 앱의 점수는 논문 수치와 다릅니다.\n\n"
              + "\n".join(("✅ " if o else "❌ ") + t for o, t in _항목))
 
 with st.expander("기준모형 정보", expanded=False):
@@ -98,17 +95,21 @@ with st.expander("기준모형 정보", expanded=False):
     c[2].metric("거리 중앙값", f"{np.median(model.기준거리):.2f}")
     c[3].metric("거리 범위", f"{model.기준거리.min():.2f} ~ {model.기준거리.max():.2f}")
     st.caption(
-        f"공분산 {model.추정기명} · LOO {model.loo} · 동점보정 {model.동점보정} · "
-        f"아이소타입 구성 IgG1 92 / IgG2 3 / IgG4 3 · 경쇄 kappa 95 / lambda 3. "
+        f"공분산 {model.추정기명} \nLOO {model.loo} \n동점보정 {model.동점보정}"
+        f"아이소타입 구성 IgG1 92 / IgG2 3 / IgG4 3 \n경쇄 kappa 95 / lambda 3.\n "
         f"임상 단계 라벨은 점수 계산에 전혀 사용되지 않습니다."
     )
+    if _ok:
+        st.success("동결 수치 무결성 확인 — " + " · ".join(t for _, t in _항목))
 
 # ---------------------------------------------------------------- 입력
 st.subheader("1. 항체 정보")
 c_name, c_iso, c_ori = st.columns([2, 1, 1])
 name = c_name.text_input("항체명", placeholder="예: Enfortumab")
-isotype = c_iso.selectbox("Isotype (검증 전용, 점수 미반영)",
-                          [미입력, "IgG1", "IgG2", "IgG3", "IgG4", "IgA", "IgM"])
+isotype = c_iso.selectbox(
+    "Isotype (검증 전용, 점수 미반영)",
+    [미입력, "IgG1", "IgG2", "IgG3", "IgG4", "IgA1", "IgA2", "IgD", "IgE", "IgM", "기타 (Fab/scFv 등)"]
+)
 origin = c_ori.selectbox("항체 기원 (메타데이터, 점수 미반영)",
                          [미입력, "Human", "Humanized", "Chimeric", "Murine"])
 
