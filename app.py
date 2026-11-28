@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-app.py — ADC Antibody CDR3 Typicality Profiling (Streamlit, v8 최종 배포본)
+app.py — ADC-CDR3 Typicality Profiler (Streamlit, English UI for Thesis & Demo)
 """
 
 import re
@@ -13,7 +13,24 @@ import streamlit as st
 from adc_scorer import 기준모형, 점수계산, 서열정리, 변수14, 빠른무결성
 
 DATA_PATH = str(Path(__file__).resolve().parent / "01_서열DB_v5.xlsx")
-미입력 = "— 미입력 —"
+NOT_SPECIFIED = "— Not specified —"
+
+_FEAT_EN = {
+    "HCDR3_길이": "HCDR3_Length",
+    "HCDR3_pI": "HCDR3_pI",
+    "HCDR3_전하74": "HCDR3_Charge_pH7.4",
+    "HCDR3_전하60": "HCDR3_Charge_pH6.0",
+    "HCDR3_GRAVY": "HCDR3_GRAVY",
+    "HCDR3_방향족": "HCDR3_Aromaticity",
+    "HCDR3_불안정": "HCDR3_Instability",
+    "LCDR3_길이": "LCDR3_Length",
+    "LCDR3_pI": "LCDR3_pI",
+    "LCDR3_전하74": "LCDR3_Charge_pH7.4",
+    "LCDR3_전하60": "LCDR3_Charge_pH6.0",
+    "LCDR3_GRAVY": "LCDR3_GRAVY",
+    "LCDR3_방향족": "LCDR3_Aromaticity",
+    "LCDR3_불안정": "LCDR3_Instability",
+}
 
 st.set_page_config(page_title="ADC CDR3 Typicality", page_icon="🧬", layout="wide")
 
@@ -28,9 +45,8 @@ def 파일서명(path: str):
     st_ = Path(path).stat()
     return (st_.st_mtime_ns, st_.st_size)
 
-
-@st.cache_resource(show_spinner="서열 DB 로 기준모형을 적합하는 중…")
-def load_model(path: str, 서명: tuple):
+@st.cache_resource(show_spinner="Fitting reference model from sequence database...")
+def load_model(path: str, file_hash: str):
     return 기준모형(path, 추정기="표준", 조용히=True, loo="self", 동점보정=True)
 
 
@@ -44,103 +60,125 @@ def load_무결성(_model, 서명: tuple):
     return 빠른무결성(_model)
 
 
-def 사전검사(raw: str, 라벨: str):
-    오류, 경고 = [], []
+def precheck_sequence(raw: str, label: str):
+    """Syntax, nucleotide, and length pre-check. Position-aware UAA checks run in adc_scorer."""
+    errors, warns = [], []
     if ">" in str(raw):
-        경고.append(f"{라벨}: FASTA 헤더를 감지하여 자동 제거했습니다.")
+        warns.append(f"{label}: FASTA header detected and stripped automatically.")
     s = 서열정리(raw)
     if not s:
-        오류.append(f"{라벨}: 헤더·공백을 제거하면 서열이 비어 있습니다.")
-        return s, 오류, 경고
+        errors.append(f"{label}: Sequence is empty after stripping headers and whitespace.")
+        return s, errors, warns
     if set(s) <= set("ACGTUN") and len(s) > 30:
-        오류.append(f"{라벨}: 핵산 서열로 보입니다. 아미노산 서열을 입력하십시오.")
+        errors.append(f"{label}: Input appears to be a nucleotide sequence. Please enter an amino acid sequence.")
     if not 150 <= len(s) <= 700:
-        경고.append(f"{라벨}: 길이가 {len(s)}aa 입니다 "
-                    f"(일반적 IgG — 중쇄 약 440~460aa, 경쇄 약 210~220aa. "
-                    f"IgG3·IgA·IgM 중쇄는 더 길 수 있습니다).")
-    return s, 오류, 경고
+        warns.append(
+            f"{label}: Length is {len(s)} aa (typical IgG: Heavy ~440–460 aa, Light ~210–220 aa; "
+            f"IgG3/IgA/IgM heavy chains may be longer)."
+        )
+    return s, errors, warns
 
+def format_contrib_en(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    if "변수" in out.columns:
+        out["변수"] = out["변수"].map(lambda x: _FEAT_EN.get(x, x))
+    return out.rename(columns={
+        "변수": "Feature",
+        "표준화값": "Z-score",
+        "기여": "Contribution",
+        "기여(Shapley)": "Contribution (Shapley)",
+        "기여율%": "Share (%)",
+    })
 
 # ---------------------------------------------------------------- 헤더
-st.title("ADC CDR3 Physicochemical Typicality")
-st.caption("임상 진입 ADC 항체 98개에 대한 비지도 마할라노비스 전형성 "
-           "— 기술적 프로파일링이며 임상 성공 확률이 아닙니다.")
+st.title("ADC-CDR3 Typicality Profiler")
+st.caption(
+    "Unsupervised Mahalanobis profiling against 98 clinical-stage ADC antibodies "
+    "— descriptive typicality, not a probability of clinical success."
+)
 
 try:
-    _서명 = 파일서명(DATA_PATH)
+    _sig = file_signature(DATA_PATH)
 except OSError:
-    st.error(f"서열 데이터베이스를 찾을 수 없습니다: `{DATA_PATH}`\n\n"
-             f"app.py · adc_scorer.py · 01_서열DB_v5.xlsx 세 파일이 "
-             f"같은 폴더에 있는지 확인하십시오.")
+    st.error(
+        f"Sequence database not found or unreadable: `{DATA_PATH}`\n\n"
+        f"Make sure `app.py`, `adc_scorer.py`, and `01_서열DB_v5.xlsx` are located in the same folder."
+    )
     st.stop()
 
 try:
-    model = load_model(DATA_PATH, _서명)
-except FileNotFoundError:
-    st.error(f"서열 데이터베이스를 찾을 수 없습니다: `{DATA_PATH}`")
+    model = load_model(DATA_PATH, _sig)
+except Exception as e:
+    st.error(f"Failed to initialize reference model: {e}")
     st.stop()
 except Exception as e:
-    st.error(f"기준모형 초기화 실패: {e}")
+    st.error(f"Failed to initialize reference model: {e}")
     st.stop()
 
-_ok, _항목 = 빠른무결성(model)
+_ok, _items = 빠른무결성(model)
 if not _ok:
-    st.error("⚠ 동결 수치 불일치 — 이 앱의 점수는 논문 수치와 다릅니다.\n\n"
-             + "\n".join(("✅ " if o else "❌ ") + t for o, t in _항목))
-
-with st.expander("기준모형 정보", expanded=False):
+    st.error(
+        "Frozen reference integrity check failed — scores may differ from the manuscript.\n\n"
+        + "\n".join(("✅ " if o else "❌ ") + t for o, t in _items)
+    )
+with st.expander("Reference Model Info", expanded=False):
     c = st.columns(4)
-    c[0].metric("기준 항체", f"{len(model.X)}개")
-    c[1].metric("변수", f"{len(변수14)}개")
-    c[2].metric("거리 중앙값", f"{np.median(model.기준거리):.2f}")
-    c[3].metric("거리 범위", f"{model.기준거리.min():.2f} ~ {model.기준거리.max():.2f}")
+    c[0].metric("Reference Antibodies", f"{len(model.X)}")
+    c[1].metric("Descriptors", f"{len(변수14)}")
+    c[2].metric("Median Distance", f"{np.median(model.기준거리):.2f}")
+    c[3].metric("Distance Range", f"{model.기준거리.min():.2f} – {model.기준거리.max():.2f}")
     st.caption(
-        f"공분산 {model.추정기명} \nLOO {model.loo} \n동점보정 {model.동점보정}"
-        f"아이소타입 구성 IgG1 92 / IgG2 3 / IgG4 3 \n경쇄 kappa 95 / lambda 3.\n "
-        f"임상 단계 라벨은 점수 계산에 전혀 사용되지 않습니다."
+        f"Covariance: Empirical (`{model.추정기명}`)  \n"
+        f"LOO mode: `{model.loo}` · Tie tolerance: `{model.동점보정}`  \n"
+        f"Reference composition: IgG1 (92), IgG2 (3), IgG4 (3) · kappa (95), lambda (3)  \n"
+        f"Clinical stage labels are never used in model fitting."
     )
     if _ok:
-        st.success("동결 수치 무결성 확인 — " + " · ".join(t for _, t in _항목))
+        st.caption("✓ Frozen manuscript reference values (v5) verified.")
 
 # ---------------------------------------------------------------- 입력
-st.subheader("1. 항체 정보")
+st.subheader("1. Antibody Information")
 c_name, c_iso, c_ori = st.columns([2, 1, 1])
-name = c_name.text_input("항체명", placeholder="예: Enfortumab")
+name = c_name.text_input("Antibody name", placeholder="e.g., Enfortumab")
 isotype = c_iso.selectbox(
-    "Isotype (검증 전용, 점수 미반영)",
-    [미입력, "IgG1", "IgG2", "IgG3", "IgG4", "IgA1", "IgA2", "IgD", "IgE", "IgM", "기타 (Fab/scFv 등)"]
+    "Isotype (QC check only; not used in scoring)",
+    [NOT_SPECIFIED, "IgG1", "IgG2", "IgG3", "IgG4", "IgA1", "IgA2", "IgD", "IgE", "IgM", "Other (Fab/scFv, etc.)"],
 )
-origin = c_ori.selectbox("항체 기원 (메타데이터, 점수 미반영)",
-                         [미입력, "Human", "Humanized", "Chimeric", "Murine"])
+origin = c_ori.selectbox(
+    "Antibody origin (metadata only; not used in scoring)",
+    [NOT_SPECIFIED, "Human", "Humanized", "Chimeric", "Murine"],
+)
 
-st.subheader("2. 전장 서열")
+st.subheader("2. Full-Length Sequences")
 c1, c2 = st.columns(2)
-heavy = c1.text_area("중쇄 (아미노산 또는 FASTA)", height=220)
-light = c2.text_area("경쇄 (아미노산 또는 FASTA)", height=220)
+heavy = c1.text_area("Heavy chain (amino acid or FASTA)", height=220)
+light = c2.text_area("Light chain (amino acid or FASTA)", height=220)
 
-기여방식라벨 = st.radio(
-    "기여도 분해 방식", ["부호 분해 (논문 수록 방식)", "Shapley (변수순서 비의존 보조 진단)"],
+decomp_label = st.radio(
+    "Feature contribution method",
+    ["Signed decomposition (manuscript default)", "Shapley (order-independent auxiliary diagnostic)"],
     horizontal=True,
-    help="부호 분해 z⊙(Σ⁻¹z) 는 변수 순서에 의존하지 않지만 상관 보정 때문에 "
-         "개별 항이 음수가 될 수 있습니다. Shapley 는 전 항이 비음수이고 합이 d² 이며 "
-         "변수 순서에 의존하지 않습니다. 단 논문 표·그림에는 부호 분해를 쓰십시오.")
-기여방식 = "부호" if 기여방식라벨.startswith("부호") else "shapley"
+    help="Signed decomposition z ⊙ (Σ⁻¹z) is order-independent and sums to d², but individual "
+         "terms can be negative due to feature correlations. Shapley averages Cholesky decompositions "
+         "over random permutations (all non-negative, sum = d², auxiliary diagnostic only).",
+)
+contrib_mode = "부호" if decomp_label.startswith("Signed") else "shapley"
 
 fp = hashlib.sha1(f"{name}|{isotype}|{origin}|{heavy}|{light}|{기여방식}".encode()).hexdigest()
 if st.session_state.get("fp") != fp:
     st.session_state.pop("result", None)
 
-if st.button("항체 분석", type="primary"):
+if st.button("Analyze Antibody", type="primary"):
     st.session_state.pop("result", None)
     if not name.strip():
-        st.error("항체명을 입력하십시오.")
+        st.error("Please enter an antibody name.")
     elif not heavy.strip() or not light.strip():
-        st.error("중쇄와 경쇄를 모두 입력하십시오.")
+        st.error("Please enter both heavy and light chain sequences.")
     else:
-        H, eH, wH = 사전검사(heavy, "중쇄")
-        L, eL, wL = 사전검사(light, "경쇄")
+        H, eH, wH = precheck_sequence(heavy, "Heavy chain")
+        L, eL, wL = precheck_sequence(light, "Light chain")
         if H and L and len(H) < len(L):
-            wH.append("중쇄가 경쇄보다 짧습니다 — 두 입력란이 바뀌지 않았는지 확인하십시오.")
+            wH.append("Heavy chain is shorter than light chain — verify that the two fields are not swapped.")
         for w in wH + wL:
             st.warning(w)
         if eH or eL:
@@ -148,29 +186,34 @@ if st.button("항체 분석", type="primary"):
                 st.error(e)
         else:
             try:
-                res = 점수계산(model, 중쇄=heavy, 경쇄=light,
-                              isotype=(None if isotype == 미입력 else isotype),
-                              origin=(None if origin == 미입력 else origin),
-                              이름=name.strip(), 출력=False, 기여방식=기여방식)
+                iso_arg = None if isotype in (NOT_SPECIFIED, "Other (Fab/scFv, etc.)") else isotype
+                ori_arg = None if origin == NOT_SPECIFIED else origin
+                res = 점수계산(
+                    model, 중쇄=heavy, 경쇄=light,
+                    isotype=iso_arg, origin=ori_arg,
+                    이름=name.strip(), 출력=False, 기여방식=contrib_mode,
+                )
                 st.session_state["result"] = res
                 st.session_state["fp"] = fp
             except ValueError as e:
                 st.error(str(e))
             except Exception as e:
-                st.error(f"분석 실패: {e}")
+                st.error(f"Analysis failed: {e}")
 
 # ---------------------------------------------------------------- 결과
 if "result" in st.session_state:
     R = st.session_state["result"]
     n = R["기준수"]
     st.divider()
-    st.subheader("3. 분석 결과")
+    st.subheader("3. Profiling Result")
 
     m1, m2, m3 = st.columns(3)
-    m1.metric("CDR3 전형성 점수", f"{R['점수']:.2f} / 10.00")
-    m2.metric("마할라노비스 거리", f"{R['거리']:.3f}",
-              help=f"기준 중앙값 {np.median(model.기준거리):.3f} / 최대 {R['기준최대']:.3f}")
-    m3.metric("기준 내 순위", f"{R['순위']} / {n}")
+    m1.metric("CDR3 Typicality Score", f"{R['점수']:.2f} / 10.00")
+    m2.metric(
+        "Mahalanobis Distance", f"{R['거리']:.3f}",
+        help=f"Reference median: {np.median(model.기준거리):.3f} / max: {R['기준최대']:.3f}",
+    )
+    m3.metric("Reference Rank", f"{R['순위']} / {n}")
 
     if R["범위경고"]:
         st.error(R["범위경고"])
@@ -181,76 +224,108 @@ if "result" in st.session_state:
     for sw in R.get("서열경고", []):
         st.warning(sw)
     for u in R.get("UAA기록", []):
-        st.info(f"비표준 아미노산 처리: {u}")
+        st.info(f"Non-standard residue handling: {u}")
     if not R.get("전장특성신뢰", True):
-        st.warning("중쇄·경쇄 전장 특성값은 비표준 잔기가 삭제된 상태입니다. "
-                   "CDR3 기반 점수에는 영향이 없으나 전장 특성은 참고하지 마십시오.")
+        st.warning(
+            "Full-chain descriptors are affected by removed non-standard residues. "
+            "The CDR3-based typicality score is unaffected."
+        )
 
-    st.info(f"해상도: 1순위 = {9/n:.2f}점. 개별 점수의 부트스트랩 95% 구간은 "
-            f"실측상 약 2~6점 폭입니다(기준 항체 4개 측정: 1.7 / 3.6 / 3.7 / 5.9점). "
-            f"개별 점수는 정확한 순위가 아니라 넓은 구간으로 읽으십시오.")
+    st.info(
+        f"Resolution: 1 rank = {9 / n:.2f} points. Bootstrap 95% intervals for individual scores "
+        f"span approximately 2–6 points; interpret individual scores as broad bands rather than exact rankings."
+    )
 
     if R.get("DB중복"):
-        st.caption(f"참고: 기준 항체 '{R['DB중복']}' 와 14변수가 동일합니다. "
-                   f"해당 항체를 제외한 뒤 표본 외 조건으로 채점했습니다.")
+        st.caption(
+            f"Note: Identical 14-feature CDR3 profile to reference entry ({R['DB중복']}). "
+            f"Evaluated out-of-sample after excluding the matching reference entry."
+        )
+        
+    st.subheader("Extracted CDR3 Regions")
+    st.write(
+        f"**HCDR3:** `{R['HCDR3']}` ({len(R['HCDR3'])} aa)  ·  "
+        f"**LCDR3:** `{R['LCDR3']}` ({len(R['LCDR3'])} aa)"
+    )
+    norm_txt = f"  ·  Normalized: {', '.join(R['정규화기록'])}" if R["정규화기록"] else ""
+    st.caption(
+        f"Heavy: {R['중쇄길이']} aa → VH {R['VH길이']} aa  ·  "
+        f"Light: {R['경쇄길이']} aa → VL {R['VL길이']} aa{norm_txt}"
+    )
 
-    st.subheader("추출된 CDR3")
-    st.write(f"**HCDR3:** `{R['HCDR3']}` ({len(R['HCDR3'])} aa)  ·  "
-             f"**LCDR3:** `{R['LCDR3']}` ({len(R['LCDR3'])} aa)")
-    정규 = f"  ·  정규화: {', '.join(R['정규화기록'])}" if R["정규화기록"] else ""
-    st.caption(f"중쇄 {R['중쇄길이']}aa → VH {R['VH길이']}aa  ·  "
-               f"경쇄 {R['경쇄길이']}aa → VL {R['VL길이']}aa{정규}")
-
-    st.subheader("Isotype · 기원 메타데이터")
+    st.subheader("Isotype & Origin Metadata")
     if R["Isotype판정"] == "일치":
-        st.success(R["Isotype메시지"])
+        st.success(f"Isotype confirmed: {R['Isotype추정']} ({R['Isotype메시지']})")
     elif R["Isotype판정"] in ("생략", "자동추정"):
         st.info(R["Isotype메시지"])
     else:
         st.warning(R["Isotype메시지"])
-    st.caption(f"검출된 경쇄 불변영역: {R['경쇄종류'] or '미검출'}  ·  "
-               f"입력된 기원: {R['항체기원']}  ·  "
-               f"Isotype 과 기원은 점수 모형의 변수가 아니며 입력 검증·기록 용도입니다.")
+    st.caption(
+        f"Detected light-chain constant region: {R['경쇄종류'] or 'not detected'}  ·  "
+        f"Declared origin: {R['항체기원']}  ·  "
+        f"Isotype and origin are used for QC/metadata only and do not enter the scoring model."
+    )
 
-    라벨 = ("거리 제곱 기여도 — 부호 분해 z⊙(Σ⁻¹z)" if R["기여방식"] == "부호"
-            else "거리 제곱 기여도 — Shapley (변수순서 비의존)")
-    st.subheader(라벨)
+contrib_title = (
+        "Feature Contributions to d² — Signed Decomposition z ⊙ (Σ⁻¹z)"
+        if R["기여방식"] == "부호"
+        else "Feature Contributions to d² — Shapley (Order-Independent)"
+    )
+    st.subheader(contrib_title)
     if R["기여방식"] == "부호":
-        st.caption("합 = d². 변수 순서에 의존하지 않습니다. 변수 간 상관 보정 때문에 "
-                   "개별 항이 음수가 될 수 있으며, 음수는 그 변수가 거리를 깎았다는 뜻입니다. "
-                   "논문 표·그림에 쓰는 방식입니다.")
+        st.caption(
+            "Sum = d² (order-independent, manuscript default). Negative values indicate "
+            "correlation-adjusted offsets that reduce Mahalanobis distance."
+        )
     else:
-        st.caption("합 = d², 전 항 비음수, 변수 순서에 의존하지 않습니다. "
-                   "순서 고정 콜레스키 분해는 같은 항체에서 한 변수의 기여율이 "
-                   "순서에 따라 0~44% 까지 변해 단독으로 해석할 수 없으므로, "
-                   "무작위 순서 평균을 취했습니다. 논문 집필 후 추가된 보조 진단이므로 "
-                   "주결과 표에는 넣지 마십시오.")
-    st.dataframe(R["기여도"], width="stretch")
+        st.caption(
+            "Sum = d², all non-negative, order-independent (averaged over random Cholesky permutations). "
+            "Auxiliary diagnostic for the web app; use signed decomposition for manuscript tables."
+        )
+        
+    contrib_en = format_contrib_en(R["기여도"])
+    st.dataframe(contrib_en, width="stretch", hide_index=True)
 
-    안전명 = re.sub(r"[^A-Za-z0-9가-힣._-]", "_", R["이름"])
-    st.download_button("기여도 CSV 내려받기",
-                       data=R["기여도"].to_csv(index=False).encode("utf-8-sig"),
-                       file_name=f"{안전명}_contributions.csv", mime="text/csv")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", R["이름"])
+    st.download_button(
+        "Download Contributions (CSV)",
+        data=contrib_en.to_csv(index=False).encode("utf-8-sig"),
+        file_name=f"{safe_name}_contributions.csv",
+        mime="text/csv",
+    )
 
-    with st.expander("기준 98개의 점수 분포"):
+    with st.expander("Reference Score Distribution (n = 98)"):
         DB = model.DB
-        행 = []
+        rows = []
         if "후기임상" in DB:
-            for k, mask in (("후기임상 (Phase 3·승인)", DB.후기임상 == 1),
-                            ("조기임상 (Phase 1·2)", DB.후기임상 == 0)):
+            for lbl, mask in (("Late-stage (Phase 3 / Approved)", DB.후기임상 == 1),
+                              ("Early-stage (Phase 1–2)", DB.후기임상 == 0)):
                 v = DB.loc[mask, "기준점수"]
-                행.append({"구분": k, "n": len(v), "중앙값": round(v.median(), 2),
-                           "Q1": round(v.quantile(.25), 2), "Q3": round(v.quantile(.75), 2)})
-        if "라벨" in DB:
-            for 라, 표 in ((4, "└ 승인"), (3, "└ Phase 3"), (2, "└ Phase 2"), (1, "└ Phase 1")):
-                v = DB.loc[DB.라벨 == 라, "기준점수"]
+                rows.append({
+                    "Group": lbl, "n": len(v),
+                    "Median": round(v.median(), 2),
+                    "Q1": round(v.quantile(0.25), 2),
+                    "Q3": round(v.quantile(0.75), 2),
+                })
+                                  
+if "라벨" in DB:
+            for code, lbl in ((4, "└ Approved"), (3, "└ Phase 3"), (2, "└ Phase 2"), (1, "└ Phase 1")):
+                v = DB.loc[DB.라벨 == code, "기준점수"]
                 if len(v):
-                    행.append({"구분": 표, "n": len(v), "중앙값": round(v.median(), 2),
-                               "Q1": round(v.quantile(.25), 2), "Q3": round(v.quantile(.75), 2)})
-        st.dataframe(pd.DataFrame(행), width="stretch", hide_index=True)
-        st.caption("모형이 검증된 대비는 후기 vs 조기 이진 구분입니다. "
-                   "Phase 3 가 Approved 보다 중심에 가까우므로 4단계 단조 증가로 읽지 마십시오.")
+                    rows.append({
+                        "Group": lbl, "n": len(v),
+                        "Median": round(v.median(), 2),
+                        "Q1": round(v.quantile(0.25), 2),
+                        "Q3": round(v.quantile(0.75), 2),
+                    })
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.caption(
+            "The primary contrast is binary (late-stage vs. early-stage). "
+            "Stage medians are non-monotonic (Phase 3 > Approved); do not interpret as a 4-stage monotonic trend."
+        )
 
-    st.warning("이 점수는 임상 진입 ADC 항체 98개에 대한 CDR3 물리화학적 전형성입니다. "
-               "임상 성공 확률이 **아니며**, 낮은 점수는 '부적합'이 아니라 '확인 필요'를 뜻합니다. "
-               "비대칭 해석: 높은 점수는 약한 긍정 증거, 낮은 점수는 확인 요청 신호입니다.")
+    st.warning(
+        "This score measures CDR3 physicochemical typicality relative to 98 clinical-stage ADC antibodies. "
+        "It is **not** a probability of clinical success, and an atypical score indicates a need for "
+        "further review rather than intrinsic unsuitability."
+    )
