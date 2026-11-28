@@ -266,7 +266,7 @@ if "result" in st.session_state:
         f"Isotype and origin are used for QC/metadata only and do not enter the scoring model."
     )
 
-contrib_title = (
+    contrib_title = (
         "Feature Contributions to d² — Signed Decomposition z ⊙ (Σ⁻¹z)"
         if R["기여방식"] == "부호"
         else "Feature Contributions to d² — Shapley (Order-Independent)"
