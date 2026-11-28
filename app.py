@@ -32,36 +32,39 @@ _FEAT_EN = {
     "LCDR3_불안정": "LCDR3_Instability",
 }
 
-st.set_page_config(page_title="ADC CDR3 Typicality", page_icon="🧬", layout="wide")
+st.set_page_config(page_title="ADC-CDR3 Typicality Profiler", page_icon="🧬", layout="wide")
 
 
-def 파일서명(path: str):
-    """엑셀 파일의 수정시각·크기를 캐시 키로 쓴다.
-
-    @st.cache_resource 는 인자값으로만 캐시를 구분하므로, 경로만 넘기면
-    서열 DB 를 교체해도 옛 기준모형이 그대로 재사용된다. 수정시각과 크기를
-    함께 넘겨 파일이 바뀌면 자동으로 다시 적합하게 한다.
-    """
+def file_signature(path: str) -> tuple:
+    """Use file mtime and size as a cache key to auto-refresh when the DB is updated."""
     st_ = Path(path).stat()
     return (st_.st_mtime_ns, st_.st_size)
 
 @st.cache_resource(show_spinner="Fitting reference model from sequence database...")
-def load_model(path: str, file_hash: str):
+def load_model(path: str, signature: tuple):
     return 기준모형(path, 추정기="표준", 조용히=True, loo="self", 동점보정=True)
 
 
-@st.cache_resource(show_spinner="동결 수치 무결성을 확인하는 중…")
-def load_무결성(_model, 서명: tuple):
-    """무결성 검사는 위젯을 누를 때마다 다시 돌 필요가 없으므로 캐시한다.
-
-    인자명 앞의 _ 는 Streamlit 이 해시하지 않는다는 표시다(기준모형 객체는
-    해시할 수 없다). 캐시 구분은 뒤의 서명 인자가 담당한다.
-    """
+@st.cache_resource(show_spinner="Verifying frozen reference integrity...")
+def load_integrity(_model, signature: tuple):
     return 빠른무결성(_model)
 
+_HEAVY_LEN_RANGES = {
+    "IgG1": (410, 490, "~440–460 aa"),
+    "IgG2": (410, 490, "~440–460 aa"),
+    "IgG4": (410, 490, "~440–460 aa"),
+    "IgA1": (430, 510, "~460–480 aa"),
+    "IgA2": (430, 510, "~460–480 aa"),
+    "IgG3": (460, 560, "~490–520 aa"),
+    "IgD":  (470, 550, "~500–520 aa"),
+    "IgE":  (510, 590, "~540–560 aa"),
+    "IgM":  (540, 620, "~570–590 aa"),
+    "Other (Fab/scFv, etc.)": (95, 700, "~100–300 aa for fragments"),
+}
 
-def precheck_sequence(raw: str, label: str):
-    """Syntax, nucleotide, and length pre-check. Position-aware UAA checks run in adc_scorer."""
+
+def precheck_sequence(raw: str, label: str, isotype: str = NOT_SPECIFIED, is_heavy: bool = True):
+    """Syntax, nucleotide, and isotype-aware length pre-check."""
     errors, warns = [], []
     if ">" in str(raw):
         warns.append(f"{label}: FASTA header detected and stripped automatically.")
@@ -71,11 +74,24 @@ def precheck_sequence(raw: str, label: str):
         return s, errors, warns
     if set(s) <= set("ACGTUN") and len(s) > 30:
         errors.append(f"{label}: Input appears to be a nucleotide sequence. Please enter an amino acid sequence.")
-    if not 150 <= len(s) <= 700:
-        warns.append(
-            f"{label}: Length is {len(s)} aa (typical IgG: Heavy ~440–460 aa, Light ~210–220 aa; "
-            f"IgG3/IgA/IgM heavy chains may be longer)."
-        )
+
+    if is_heavy:
+        if isotype in _HEAVY_LEN_RANGES:
+            lo, hi, desc = _HEAVY_LEN_RANGES[isotype]
+            if not lo <= len(s) <= hi:
+                warns.append(f"{label}: Length is {len(s)} aa (typical {isotype} heavy chain: {desc}).")
+        elif not 150 <= len(s) <= 650:
+            warns.append(
+                f"{label}: Length is {len(s)} aa (typical full-length heavy chain: "
+                f"IgG1/2/4 ~440–460 aa; IgA ~460–480 aa; IgG3/IgD ~490–520 aa; IgE/IgM ~540–590 aa)."
+            )
+    else:
+        lo, hi = (95, 350) if isotype == "Other (Fab/scFv, etc.)" else (180, 300)
+        if not lo <= len(s) <= hi:
+            warns.append(
+                f"{label}: Length is {len(s)} aa (typical light chain: ~210–220 aa; up to ~270 aa for masked/probody formats)."
+            )
+
     return s, errors, warns
 
 def format_contrib_en(df: pd.DataFrame) -> pd.DataFrame:
@@ -111,11 +127,8 @@ try:
 except Exception as e:
     st.error(f"Failed to initialize reference model: {e}")
     st.stop()
-except Exception as e:
-    st.error(f"Failed to initialize reference model: {e}")
-    st.stop()
 
-_ok, _items = 빠른무결성(model)
+_ok, _items =load_integrity(model, _sig)
 if not _ok:
     st.error(
         "Frozen reference integrity check failed — scores may differ from the manuscript.\n\n"
@@ -164,7 +177,7 @@ decomp_label = st.radio(
 )
 contrib_mode = "부호" if decomp_label.startswith("Signed") else "shapley"
 
-fp = hashlib.sha1(f"{name}|{isotype}|{origin}|{heavy}|{light}|{기여방식}".encode()).hexdigest()
+fp = hashlib.sha1(f"{name}|{isotype}|{origin}|{heavy}|{light}|{contrib_mode}".encode()).hexdigest()
 if st.session_state.get("fp") != fp:
     st.session_state.pop("result", None)
 
@@ -175,8 +188,8 @@ if st.button("Analyze Antibody", type="primary"):
     elif not heavy.strip() or not light.strip():
         st.error("Please enter both heavy and light chain sequences.")
     else:
-        H, eH, wH = precheck_sequence(heavy, "Heavy chain")
-        L, eL, wL = precheck_sequence(light, "Light chain")
+        H, eH, wH = precheck_sequence(heavy, "Heavy chain", isotype=isotype, is_heavy=True)
+        L, eL, wL = precheck_sequence(light, "Light chain", isotype=isotype, is_heavy=False)
         if H and L and len(H) < len(L):
             wH.append("Heavy chain is shorter than light chain — verify that the two fields are not swapped.")
         for w in wH + wL:
