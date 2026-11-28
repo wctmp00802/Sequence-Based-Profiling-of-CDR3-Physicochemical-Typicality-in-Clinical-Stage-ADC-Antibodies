@@ -141,7 +141,7 @@ with st.expander("Reference Model Info", expanded=False):
     c[2].metric("Median Distance", f"{np.median(model.기준거리):.2f}")
     c[3].metric("Distance Range", f"{model.기준거리.min():.2f} – {model.기준거리.max():.2f}")
     st.caption(
-        f"Covariance: Empirical (`{model.추정기명}`)  \n"
+        f"Covariance: Empirical   \n"
         f"LOO mode: `{model.loo}` · Tie tolerance: `{model.동점보정}`  \n"
         f"Reference composition: IgG1 (92), IgG2 (3), IgG4 (3) · kappa (95), lambda (3)  \n"
         f"Clinical stage labels are never used in model fitting."
