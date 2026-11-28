@@ -417,11 +417,11 @@ class 기준모형:
     def 요약(self):
         from sklearn.metrics import roc_auc_score
         from scipy.stats import spearmanr
-            print(f"Reference model fitted — n={len(self.X)} / p={len(변수14)} / "
+        print(f"Reference model fitted — n={len(self.X)} / p={len(변수14)} / "
             f"cov={self.추정기명} / LOO={self.loo} / tie_tol={self.동점보정}")
-            print(f" Covariance rank {np.linalg.matrix_rank(self.cov.covariance_)}/{len(변수14)}, "
+        print(f" Covariance rank {np.linalg.matrix_rank(self.cov.covariance_)}/{len(변수14)}, "
             f"condition number {np.linalg.cond(self.cov.covariance_):.1f}")
-            print(f" Reference distance median {np.median(self.기준거리):.2f} "
+        print(f" Reference distance median {np.median(self.기준거리):.2f} "
             f"[{self.기준거리.min():.2f} ~ {self.기준거리.max():.2f}]")
         if "후기임상" in self.DB:
             auc = roc_auc_score(self.DB.후기임상.astype(int), -self.기준거리)
