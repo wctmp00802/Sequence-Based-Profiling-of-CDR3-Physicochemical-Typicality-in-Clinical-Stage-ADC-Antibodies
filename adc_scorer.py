@@ -245,7 +245,7 @@ def 항체특성(중쇄, 경쇄, 이름=None):
         없음 = "HCDR3" if HCDR3 is None else "LCDR3"
         raise ValueError(
             f"Failed to extract {없음}{꼬리}. Could not locate FR4 terminal motif "
-            f"(Heavy WGxG / Light FGxG) with upstream conserved Cys. "
+            f"(Heavy W[GA]xG / Light F[GA]xG) with upstream conserved Cys. "
             f"Verify that sequences are valid and not swapped (detected VH {len(VH)} aa / VL {len(VL)} aa).")
 
     cdr3_bad_H = sorted(set(HCDR3) - 표준20)
