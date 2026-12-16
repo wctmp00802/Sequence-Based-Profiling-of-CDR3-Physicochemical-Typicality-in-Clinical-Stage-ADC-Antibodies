@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 reproduce_stats.py — 논문 추론 통계량 단일 재현·동결 검증 스크립트
-2026-11-29 최종 확정 (Table 5 · 개별 점수 CI · 표적당 1개 AUC 포함)
+2026-11-29 최종 확정 (Figure 8 · 개별 점수 CI · 표적당 1개 AUC 포함)
 
 역할 분담
   · adc_scorer.py  — 채점 엔진. Streamlit 웹앱(app.py)이 불러 쓴다.
     동결 검증은 점수·LOO AUC·Spearman 등 '가벼운' 12항목만 지킨다. 손대지 않는다.
-  · reproduce_stats.py (이 파일) — 논문 본문·Abstract·Table 2·Table 5 에 실리는
+  · reproduce_stats.py (이 파일) — 논문 본문·Abstract·Table 3·Figure 8 에 실리는
     추론 통계량을 산출하고 동결값과 대조한다. 수만 회 순열이 필요하므로 웹앱
     경로에서 분리한다.
 
@@ -28,7 +28,7 @@ reproduce_stats.py — 논문 추론 통계량 단일 재현·동결 검증 스�
   · 표적 항원 정규화 = 60종. 원문 64종 → 줄바꿈 7건·'Antigen Info' 꼬리표 1건
     정제(CD33 2표기 병합) → 63종 → 동의어 3쌍 병합(HER2/ERBB2,
     TROP-2/TACSTD2, FOLR1 장단 표기) → 60종.
-  · Table 5 기여도 = 부호 분해 z⊙(Σ⁻¹z), 기여 내림차순 상위 3개.
+  · Figure 8 기여도 = 부호 분해 z⊙(Σ⁻¹z), 기여 내림차순 상위 3개.
     표준화값(σ)은 해당 항체를 제외한 97개 기준(LOO). adc_scorer.점수계산() 을
     직접 호출하므로 웹앱 화면 출력과 일치한다.
   · 개별 점수 부트스트랩은 동일 기준 98개 안에서 백분위를 계산한다. 표본 내
@@ -81,14 +81,14 @@ SEED = 42
     "클러스터CI_상한":         (0.8262, 0.010),
     # --- 개별 점수 불확실성 ---
     "개별CI폭_중앙값":         (4.78, 0.10),
-    # --- Table 5 사례 6건 (점수) ---
+    # --- Figure 사례 6건 (점수) ---
     "T5_Telisotuzumab_점수":  (4.99, 0.005),
     "T5_Loncastuximab_점수":  (4.12, 0.005),
     "T5_Belantamab_점수":     (3.89, 0.005),
     "T5_Disitamab_점수":      (3.07, 0.005),
     "T5_Pivekimab_점수":      (2.61, 0.005),
     "T5_Brentuximab_점수":    (2.15, 0.005),
-    # --- Table 5 사례 6건 (부호 분해 1위 변수의 σ) ---
+    # --- Figure 사례 6건 (부호 분해 1위 변수의 σ) ---
     "T5_Telisotuzumab_1위σ":  (2.34, 0.01),
     "T5_Loncastuximab_1위σ":  (-3.14, 0.01),
     "T5_Belantamab_1위σ":     (-1.62, 0.01),
@@ -97,7 +97,7 @@ SEED = 42
     "T5_Brentuximab_1위σ":    (-2.18, 0.01),
 }
 
-# Table 5 부호 분해 1위 변수명 (문자열 동결)
+# Figure 8 부호 분해 1위 변수명 (문자열 동결)
 동결_1위변수 = {
     "Telisotuzumab": "HCDR3_불안정",
     "Loncastuximab": "LCDR3_길이",
@@ -286,9 +286,9 @@ def main(quick=False):
     주AUC = roc_auc_score(y, -주거리)
     측정["주결과_AUC"] = 주AUC
 
-    # ---- Table 2 ----
+    # ---- Table ----
     print("\n" + "=" * 98)
-    print(" Table 2 — Discriminative performance across estimators and protocols")
+    print(" Table — Discriminative performance across estimators and protocols")
     print("=" * 98)
     print(f" {'추정기':<9}{'프로토콜':<9}{'AUC':>8}{'95% CI':>20}{'Spearman':>11}"
           f"{'p(Sp)':>9}{'p(순열)':>10}")
@@ -363,9 +363,9 @@ def main(quick=False):
     print(f"\n 개별 점수 95% CI 폭: 중앙값 {np.median(w_i):.2f}  평균 {w_i.mean():.2f}  "
           f"범위 [{w_i.min():.2f}, {w_i.max():.2f}]  (B={B_IND})")
 
-    # ---- Table 5 ----
+    # ---- Figure 8 ----
     print("\n" + "=" * 98)
-    print(" Table 5 — 승인 항체 중 5.00 미만 6건 (부호 분해, LOO 97개 기준 표준화)")
+    print(" Figure 8 — 승인 항체 중 5.00 미만 6건 (부호 분해, LOO 97개 기준 표준화)")
     print("=" * 98)
     for nm in 사례항체:
         r = DB[DB.항체명 == nm].iloc[0]
@@ -383,7 +383,7 @@ def main(quick=False):
             print(f"      {x.변수:<14} {x.표준화값:+6.2f}σ   기여율 {x['기여율%']:6.1f}%")
     print("\n  ※ 부호 분해의 항은 합이 d²이지만 개별 항이 음수일 수 있어, 양수 항의")
     print("     기여율이 100%를 넘을 수 있다(Pivekimab HCDR3_전하60 107.7%). 해당 항체는")
-    print("     HCDR3_전하74 가 −38.1% 로 상쇄한다. Table 5 캡션에 명시할 것.")
+    print("     HCDR3_전하74 가 −38.1% 로 상쇄한다. Figure 8 캡션에 명시할 것.")
 
     # ---- 라벨 정의 민감도 (격자 밖) ----
     print("\n 라벨 정의 민감도 (주 결과변수 등급_단독_보수는 사전 지정, 격자 미포함)")
@@ -406,7 +406,7 @@ def main(quick=False):
 
 def 동결검증(측정):
     print("\n" + "=" * 98)
-    print(" 동결 수치 검증 — 논문에 실린 추론 통계량 및 Table 5")
+    print(" 동결 수치 검증 — 논문에 실린 추론 통계량 및 Figure 8")
     print("=" * 98)
     실패 = []
     for 키, (기대, tol) in 동결.items():
