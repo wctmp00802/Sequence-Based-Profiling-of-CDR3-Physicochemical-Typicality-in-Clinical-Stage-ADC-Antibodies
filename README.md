@@ -38,7 +38,7 @@ Clinical-stage labels stay out of the fit. The mean, the covariance, the distanc
 | :---- | :---- |
 | `01_서열DB_v5.xlsx` | Sequence database (98 × 40\) and curation audit log (10 entries). |
 | `adc_scorer.py` | Sequence normalization (FASTA header stripping, bracketed UAA abbreviation expansion, N-terminal Met and heavy C-terminal Lys trimming). FR4-anchored HCDR3/LCDR3 extraction. Position-aware non-standard-residue handling. Constant-region isotype (IgG1–4, IgA1/2, IgD, IgE, IgM) and κ/λ QC. Unsupervised Mahalanobis scoring. Signed and Monte Carlo Shapley (600 permutations) contribution decomposition. Saturation diagnostics. Startup integrity check (7 items) and frozen regression suite (12 items). |
-| `reproduce_stats.py` | Single-script reproduction of the manuscript's inferential statistics (Table 4, global and 42-setting max-statistic grid permutations, within-target restricted permutations, bootstrap CIs, individual-score uncertainty, Table 6 approved counterexamples, label-definition sensitivity, origin null test) with 39 frozen assertions (33 numeric \+ 6 top-feature strings). |
+| `reproduce_stats.py` |  Single-script reproduction of the manuscript's inferential statistics (Table 3, global and 42-setting max-statistic grid permutations, within-target restricted permutations, bootstrap CIs, individual-score uncertainty, Figure 8 approved counterexamples (signed decomposition only), Supplementary Tables S1 and S2, label-definition sensitivity, origin null test) with 39 frozen assertions (33 numeric \+ 6 top-feature strings). |
 | `app.py` | English-UI web profiler. Nucleotide, chain-swap and isotype-aware length pre-checks, SHA-1 input fingerprinting to prevent stale results, dual contribution views (signed default, Shapley auxiliary), CSV export, and automatic startup verification against frozen manuscript values. |
 | `requirements.txt` | Pinned versions across biopython, scikit-learn, scipy, numpy, pandas, openpyxl, streamlit. |
 | `README.md` | This document. |
@@ -115,12 +115,12 @@ The primary endpoint is the conservative monotherapy clinical stage (`등급_단
 | Metric / audit item | Frozen value | Notes |
 | :---- | :---- | :---- |
 | Reference LOO Mahalanobis distance | median 3.91 (range 2.45–7.26) | rank 14/14, condition number 224.4 |
-| Late vs. early LOO ROC-AUC | 0.7096 (0.710) | pairwise inversion rate 29.04 % (= 1 − AUC), 2,176 pairs |
+| Late vs. early LOO ROC-AUC | 0.7100 (0.710) | pairwise inversion rate 29.00 % (= 1 − AUC), 631 of 2,176 pairs |
 | Bootstrap 95 % CI, antigen-cluster (primary) | \[0.5667, 0.8262\] | B \= 2,000, resampled over 60 normalized targets |
 | Bootstrap 95 % CI, simple | \[0.5932, 0.8099\] | B \= 2,000, observation-level |
 | Global exact permutation p, single / 42-grid | 0.0003 / 0.0041 | grid null 95th 0.6599, 99th 0.6949, grid-max p \= 0.0007 |
 | 4-stage ordinal Spearman ρ (p) | \+0.246 (p \= 0.0146) | tie-adjusted. Unadjusted (`tie_tol=False`) is \+0.246 (p \= 0.0148) |
-| Within-target restricted permutation | null median 0.6549, p \= 0.0734 | 42-grid p \= 0.2605. About 73.9 % of the above-chance AUC overlaps target structure (12 mixed-label targets, 41 antibodies) |
+| Within-target restricted permutation | null median 0.6549, p \= 0.0734 | 42-grid p \= 0.2605. About 73.7 % of the above-chance AUC overlaps target structure (12 mixed-label targets, 41 antibodies) |
 | One-antibody-per-target resampling (14 descriptors) | median 0.6553 \[0.595, 0.705\] | 60 independent targets |
 | Individual-score refit-bootstrap 95 % CI width | median 4.78 points (range 1.8–6.2) | computed within the same 98-antibody ranking |
 | Antibody-origin null test | Kruskal–Wallis p \= 0.484 | Humanized 71 / Human 14 / Chimeric 13 |
@@ -166,7 +166,7 @@ The pre-specified 0.710 sits above the 99th percentile of the 42-setting null. W
 | Phase 3 | 18 | 7.29 | \[5.91, 8.83\] |
 | Phase 2 | 23 | 4.12 | \[2.92, 6.46\] |
 | Phase 1 | 41 | 4.90 | \[2.52, 7.38\] |
-| Late-stage | 34 | 7.18 | \[4.72, 8.83\] |
+| Late-stage | 34 | 7.17 | \[4.72, 8.83\] |
 | Early-stage | 64 | 4.76 | \[2.66, 6.94\] |
 
 Phase 3 outscores Approved, and Phase 1 outscores Phase 2\. The only contrast that holds up is the binary late against early. Reading the 4-stage label as a trend would be wrong.
@@ -233,7 +233,7 @@ The audit-log sheet holds 10 records, one row per correction. They cover sequenc
 
 **This is typicality, not clinical prediction.** The main contrast is a descriptive binary association and there is no external prospective test set. LOO resamples inside the same 98 antibodies, so the AUC measures association and not predictive performance. Stage medians are not monotonic either, and 6 of the 16 approved antibodies score below 5.00.
 
-**Target antigen is the dominant confounder.** Antibodies raised against the same antigen share epitope-driven CDR3 chemistry. Permuting only within target strata gives a null median AUC of 0.6549 (p \= 0.0734, 42-grid p \= 0.2605). About three-quarters of the above-chance discrimination (0.2096) overlaps target structure, and with only 12 mixed-label targets covering 41 antibodies, 98 antibodies are not enough to separate out an effect that is independent of target.
+**Target antigen is the dominant confounder.** Antibodies raised against the same antigen share epitope-driven CDR3 chemistry. Permuting only within target strata gives a null median AUC of 0.6549 (p \= 0.0734, 42-grid p \= 0.2605). About three-quarters of the above-chance discrimination (0.2100) overlaps target structure, and with only 12 mixed-label targets covering 41 antibodies, 98 antibodies are not enough to separate out an effect that is independent of target.
 
 **The interval on a single score is wide.** At n \= 98 the reference-refit bootstrap 95 % interval has a median width of 4.78 points on a 9-point scale. So a score is a coarse band, and two candidates cannot be ranked against each other by score. Resolution is coarse for a second reason too. One rank step is worth about 0.09 points, and the score saturates at 1.00 and 10.00 once the distance leaves the reference range.
 
