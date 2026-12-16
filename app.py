@@ -199,12 +199,6 @@ if st.button("Analyze Antibody", type="primary"):
                 st.error(e)
         else:
             try:
-                if isotype == "Other (Fab/scFv, etc.)":
-                    st.warning(
-                        "Out-of-domain format: the reference set (n = 98) contains only full-length IgG "
-                        "(IgG1 92 / IgG2 3 / IgG4 3). A fragment derived from the same VH/VL returns the "
-                        "parent IgG's CDR3 score unchanged; the score does not reflect format viability."
-                        )
                 iso_arg = None if isotype in (NOT_SPECIFIED, "Other (Fab/scFv, etc.)") else isotype
                 ori_arg = None if origin == NOT_SPECIFIED else origin
                 res = 점수계산(
@@ -239,6 +233,12 @@ if "result" in st.session_state:
         st.error(R["범위경고"])
     if R["Isotype도메인경고"]:
         st.warning(R["Isotype도메인경고"])
+    if isotype == "Other (Fab/scFv, etc.)":
+        st.warning(
+            "Out-of-domain format: the reference set (n = 98) contains only full-length IgG "
+            "(IgG1 92 / IgG2 3 / IgG4 3). A fragment derived from the same VH/VL returns the "
+            "parent IgG's CDR3 score unchanged; the score does not reflect format viability."
+            )
     if R["기원경고"]:
         st.info(R["기원경고"])
     for sw in R.get("서열경고", []):
