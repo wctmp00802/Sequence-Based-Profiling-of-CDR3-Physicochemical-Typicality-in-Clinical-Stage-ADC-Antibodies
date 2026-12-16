@@ -119,7 +119,7 @@ The primary endpoint is the conservative monotherapy clinical stage (`등급_단
 | Bootstrap 95 % CI, antigen-cluster (primary) | \[0.5667, 0.8262\] | B \= 2,000, resampled over 60 normalized targets |
 | Bootstrap 95 % CI, simple | \[0.5932, 0.8099\] | B \= 2,000, observation-level |
 | Global exact permutation p, single / 42-grid | 0.0003 / 0.0041 | grid null 95th 0.6599, 99th 0.6949, grid-max p \= 0.0007 |
-| 4-stage ordinal Spearman ρ (p) | \+0.246 (p \= 0.0146) | tie-adjusted. Unadjusted (`tie_tol=False`) is \+0.245 (p \= 0.0150) |
+| 4-stage ordinal Spearman ρ (p) | \+0.246 (p \= 0.0146) | tie-adjusted. Unadjusted (`tie_tol=False`) is \+0.246 (p \= 0.0148) |
 | Within-target restricted permutation | null median 0.6549, p \= 0.0734 | 42-grid p \= 0.2605. About 73.9 % of the above-chance AUC overlaps target structure (12 mixed-label targets, 41 antibodies) |
 | One-antibody-per-target resampling (14 descriptors) | median 0.6553 \[0.595, 0.705\] | 60 independent targets |
 | Individual-score refit-bootstrap 95 % CI width | median 4.78 points (range 1.8–6.2) | computed within the same 98-antibody ranking |
