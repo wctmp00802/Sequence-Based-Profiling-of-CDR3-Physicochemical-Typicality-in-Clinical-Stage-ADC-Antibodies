@@ -289,7 +289,9 @@ def main(quick=False):
             격자[(s, est, "5fold")] = kfold_거리(Xm, est)
         print(f"  {s} 완료", flush=True)
     측정["격자_조합수"] = len(격자)
-
+    print("\n 변수집합별 LOO AUC (Table 4)")
+    for s in 변수집합:
+        print(f"   {s:<22} {roc_auc_score(y, -격자[(s, '표준', 'LOO')]):.4f}")
     주거리 = 격자[("CDR3 14변수", "표준", "LOO")]
     주AUC = roc_auc_score(y, -주거리)
     측정["주결과_AUC"] = 주AUC
