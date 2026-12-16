@@ -122,6 +122,14 @@ def 표적정규화(항원명):
             return 별칭[t]
     return 토큰[0] if 토큰 else s
 
+def 동점병합(Xm, d):
+    _, inv, cnt = np.unique(Xm, axis=0, return_inverse=True, return_counts=True)
+    out = np.asarray(d, dtype=float).copy()
+    for c in np.where(cnt > 1)[0]:
+        ix = np.where(inv == c)[0]
+        out[ix] = out[ix].mean()
+    return out
+
 
 # ---------------------------------------------------------------- 거리 산출
 def loo_거리(X, est):
