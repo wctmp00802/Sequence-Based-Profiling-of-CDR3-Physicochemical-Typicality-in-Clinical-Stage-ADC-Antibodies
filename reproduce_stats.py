@@ -10,7 +10,7 @@ reproduce_stats.py — 논문 추론 통계량 단일 재현·동결 검증 스�
     추론 통계량을 산출하고 동결값과 대조한다. 수만 회 순열이 필요하므로 웹앱
     경로에서 분리한다.
 
-    python reproduce_stats.py          # 산출 + 동결 검증 (25항목)
+    python reproduce_stats.py          # 산출 + 동결 검증 (39항목)
     python reproduce_stats.py --quick  # 순열 횟수를 줄인 빠른 점검(동결 검증 생략)
 
 고정 사항
@@ -81,14 +81,14 @@ SEED = 42
     "클러스터CI_상한":         (0.8262, 0.010),
     # --- 개별 점수 불확실성 ---
     "개별CI폭_중앙값":         (4.78, 0.10),
-    # --- Figure 사례 6건 (점수) ---
+    # --- Figure 8 사례 6건 (점수) ---
     "T5_Telisotuzumab_점수":  (4.99, 0.005),
     "T5_Loncastuximab_점수":  (4.12, 0.005),
     "T5_Belantamab_점수":     (3.89, 0.005),
     "T5_Disitamab_점수":      (3.07, 0.005),
     "T5_Pivekimab_점수":      (2.61, 0.005),
     "T5_Brentuximab_점수":    (2.15, 0.005),
-    # --- Figure 사례 6건 (부호 분해 1위 변수의 σ) ---
+    # --- Figure 8 사례 6건 (부호 분해 1위 변수의 σ) ---
     "T5_Telisotuzumab_1위σ":  (2.34, 0.01),
     "T5_Loncastuximab_1위σ":  (-3.14, 0.01),
     "T5_Belantamab_1위σ":     (-1.62, 0.01),
@@ -286,9 +286,9 @@ def main(quick=False):
     주AUC = roc_auc_score(y, -주거리)
     측정["주결과_AUC"] = 주AUC
 
-    # ---- Table ----
+    # ---- Table 3 ----
     print("\n" + "=" * 98)
-    print(" Table — Discriminative performance across estimators and protocols")
+    print(" Table 3 — Discriminative performance across estimators and protocols")
     print("=" * 98)
     print(f" {'추정기':<9}{'프로토콜':<9}{'AUC':>8}{'95% CI':>20}{'Spearman':>11}"
           f"{'p(Sp)':>9}{'p(순열)':>10}")
